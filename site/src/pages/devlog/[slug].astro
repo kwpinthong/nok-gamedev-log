@@ -1,0 +1,62 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getPublishedPosts } from '../../lib/content';
+import { readingMinutes } from '../../lib/devlog';
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts(); // newest first, drafts already removed
+  return posts.map((post, i) => ({ params: { slug: post.slug }, props: { post, next: posts[i - 1], prev: posts[i + 1] } }));
+}
+const { post, prev, next } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const { Content } = await render(post);
+const round = post.round === 'jam' ? 'Jam' : `R${post.round}`;
+const boxes = [['problem', 'Problem', post.problem], ['fix', 'Fix', post.fix], ['lesson', 'Lesson', post.lesson]].filter(([, , v]) => v);
+---
+<Base title={`${post.title} · NOK QUEST`}>
+  <main>
+    <nav aria-label="breadcrumb"><a href={`${base}devlog`}>Devlog</a> / <span>{post.title}</span></nav>
+    <h1>{post.title}</h1>
+    <p class="meta"><span data-test="badge">{post.date} · {round}</span> · <span data-test="reading">{readingMinutes(post.body ?? '')} นาที</span></p>
+    {post.cover && <img src={post.cover} alt={post.title} class="cover" />}
+    {boxes.map(([k, label, v]) => (
+      <section data-test={k} class="box"><h2>{label}</h2><p>{v}</p></section>
+    ))}
+    {post.problem && post.lesson && <p data-test="in-training" class="box">อยู่ในแบบฝึก Training แล้ว</p>}
+    <div class="body"><Content /></div>
+    {post.play && <p><a class="btn primary" href={`${base}play/${post.play}`}>Try the build</a></p>}
+    <div class="pn">
+      <p data-test="prev">← เก่ากว่า: {prev ? <a href={`${base}devlog/${prev.slug}`}>{prev.title}</a> : <span>ยังไม่มี</span>}</p>
+      <p data-test="next">ใหม่กว่า: {next ? <a href={`${base}devlog/${next.slug}`}>{next.title}</a> : <span>ยังไม่มี</span>} →</p>
+    </div>
+  </main>
+</Base>
+
+<script>
+  document.querySelectorAll<HTMLElement>('.body pre').forEach((pre) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn copy';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(pre.textContent ?? '');
+      btn.textContent = 'Copied';
+      setTimeout(() => (btn.textContent = 'Copy'), 2000);
+    });
+    pre.before(btn);
+  });
+</script>
+
+<style>
+  .meta { opacity: 0.85; }
+  .cover { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; margin: 1rem 0; }
+  .box { border: 2px solid var(--line); border-radius: 8px; padding: 0.5rem 1rem; margin: 1rem 0; }
+  .box h2 { margin: 0; font-size: 1.05rem; }
+  .btn.primary { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .body { overflow-wrap: anywhere; }
+  .body :global(pre) { overflow-x: auto; padding: 0.75rem; border-radius: 8px; }
+  .body :global(.copy) { margin-top: 1rem; }
+  .pn { display: grid; gap: 0.5rem; margin-top: 2rem; overflow-wrap: anywhere; }
+  .pn p { margin: 0; }
+</style>

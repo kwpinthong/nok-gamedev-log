@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import { githubUser } from '../config';
+
+// All text below is placeholder until Nok writes her own.
+const skills = [['Unity', 'C#, gameplay, UI'], ['Tools', 'Git, Playwright, Astro'], ['Design', 'ระบบเกม, บาลานซ์']];
+const journey = [['2026', 'เริ่มแผนฝึก 4 รอบ (ชั่วคราว รอ Nok แก้)']];
+---
+<Base title="About · NOK QUEST">
+  <main>
+    <h1>About <small>เกี่ยวกับ</small></h1>
+    <section>
+      <h2>Bio</h2>
+      <p>นก นักพัฒนาเกมที่กำลังฝึกฝนและบันทึกการทำเกม (ชั่วคราว รอ Nok แก้)</p>
+    </section>
+    <section data-test="skills">
+      <h2>Skill tree</h2>
+      <ul>{skills.map(([k, v]) => <li><strong>{k}</strong> · {v}</li>)} </ul>
+      <p>(ชั่วคราว รอ Nok แก้)</p>
+    </section>
+    <section data-test="journey">
+      <h2>Journey</h2>
+      <ol>{journey.map(([y, t]) => <li><strong>{y}</strong> · {t}</li>)}</ol>
+    </section>
+    <section>
+      <h2>Contact</h2>
+      <p><a href={`https://github.com/${githubUser}`}>GitHub: {githubUser}</a></p>
+    </section>
+  </main>
+</Base>
+
+<style>
+  small { font-family: var(--font-body); }
+</style>

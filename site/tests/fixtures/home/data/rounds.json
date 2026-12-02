@@ -1,0 +1,7 @@
+[
+  { "id": 1, "title": "FIXTURE-ONLY r1", "goal": "FIXTURE-ONLY", "status": "done" },
+  { "id": 2, "title": "FIXTURE-ONLY r2", "goal": "FIXTURE-ONLY", "status": "now" },
+  { "id": 3, "title": "FIXTURE-ONLY r3", "goal": "FIXTURE-ONLY", "status": "locked" },
+  { "id": 4, "title": "FIXTURE-ONLY r4", "goal": "FIXTURE-ONLY", "status": "locked" },
+  { "id": "jam", "title": "FIXTURE-ONLY jam", "goal": "FIXTURE-ONLY", "status": "locked" }
+]

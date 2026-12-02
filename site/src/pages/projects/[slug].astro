@@ -1,0 +1,55 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { getProjects, getPublishedPosts } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const [projects, posts] = await Promise.all([getProjects(), getPublishedPosts()]);
+  return projects.map((p) => ({ params: { slug: p.slug }, props: { p, related: posts.filter((x) => x.tags.includes(p.slug)) } }));
+}
+const { p, related } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const { Content } = await render(p);
+const stats = [['Role', p.role], ['Year', String(p.year)], ['Team', p.team], ['Tools', p.tools.join(', ')]].filter(([, v]) => v);
+---
+<Base title={`${p.title} · NOK QUEST`}>
+  <main>
+    <nav aria-label="breadcrumb"><a href={`${base}projects`}>Projects</a> / <span>{p.title}</span></nav>
+    <h1>{p.title}</h1>
+    <p>{p.role}</p>
+    {p.cover
+      ? <img src={p.cover} alt={p.title} class="cover" />
+      : <div class="cover" data-test="no-image">ยังไม่มีภาพ</div>}
+    <div class="actions">
+      {p.play && <a class="btn primary" href={`${base}play/${p.play}`}>Play</a>}
+      {p.github && <a class="btn" href={p.github}>GitHub</a>}
+    </div>
+    <section data-test="stats" class="box">
+      <h2>Stats</h2>
+      <dl>{stats.map(([k, v]) => <><dt>{k}</dt><dd>{v}</dd></>)}</dl>
+    </section>
+    {p.systems.length > 0 && (
+      <section>
+        <h2>Systems</h2>
+        <ul>{p.systems.map((s) => <li>{s}</li>)}</ul>
+      </section>
+    )}
+    <div class="body"><Content /></div>
+    <section data-test="related">
+      <h2>Related log</h2>
+      {related.length === 0 ? <p>ยังไม่มีบันทึกที่เกี่ยวข้อง</p> : (
+        <ul>{related.map((r) => <li><a href={`${base}devlog/${r.slug}`}>{r.title}</a></li>)}</ul>
+      )}
+    </section>
+  </main>
+</Base>
+
+<style>
+  .cover { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 2px dashed var(--line); border-radius: 8px; margin: 1rem 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+  .btn.primary { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .box { border: 2px solid var(--line); border-radius: 8px; padding: 0.5rem 1rem; margin-bottom: 1rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+  dt { font-family: var(--font-head); }
+  dd { margin: 0; }
+</style>

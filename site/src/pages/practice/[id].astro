@@ -1,0 +1,156 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getDojo } from '../../lib/content';
+import { exerciseStatus, postTemplate, reviewPrompt, runCommand, type Exercise } from '../../lib/practice';
+
+export function getStaticPaths() {
+  const raw = getDojo() as { exercises?: Exercise[] } | unknown[];
+  const all: Exercise[] = Array.isArray(raw) ? [] : (raw.exercises ?? []);
+  return all.map((ex) => ({ params: { id: ex.id }, props: { ex, status: exerciseStatus(ex, all) } }));
+}
+const { ex, status } = Astro.props as { ex: Exercise; status: string };
+const base = import.meta.env.BASE_URL;
+const locked = status === 'locked';
+const cleared = status === 'passed';
+const stars = '★'.repeat(ex.stars) + '☆'.repeat(Math.max(0, 3 - ex.stars));
+const ran = ex.ranAt ? ex.ranAt.slice(0, 16).replace('T', ' ') : null;
+// Hint text and prompts only ship in unlocked pages. `<` escaped so data can never close the script tag.
+const data = locked ? '' : JSON.stringify({
+  id: ex.id, hints: ex.hints, cmd: runCommand(ex), post: postTemplate(ex),
+  prompts: ex.hints.map((_, n) => reviewPrompt(ex, n)).concat(reviewPrompt(ex, ex.hints.length)),
+}).replace(/</g, '\\u003c');
+---
+<Base title={`${ex.id} · Practice · NOK QUEST`}>
+  <main>
+    <nav aria-label="breadcrumb"><a href={`${base}practice`}>Practice</a> / <span>{ex.id}</span></nav>
+    {locked ? (
+      <section class="card" data-test="locked">
+        <h1>{ex.id} <small>ล็อกอยู่</small></h1>
+        <p>🔒 ต้องผ่านแบบฝึกรอบก่อนหน้าให้ครบก่อน ถึงจะเปิดข้อนี้ได้</p>
+        <p><a class="btn" href={`${base}practice`}>← กลับไปหน้า Practice</a></p>
+      </section>
+    ) : (
+      <>
+        <h1>{ex.title} <small>{ex.id} · <span aria-label={`${ex.stars} ดาว`}>{stars}</span></small></h1>
+
+        <div role="tablist" aria-label="เนื้อหาแบบฝึก" class="tabs">
+          <button class="btn" role="tab" id="tab-brief" aria-controls="panel-brief" aria-selected="true" type="button">โจทย์</button>
+          <button class="btn" role="tab" id="tab-hints" aria-controls="panel-hints" aria-selected="false" tabindex="-1" type="button">Hints</button>
+        </div>
+
+        <section id="panel-brief" role="tabpanel" aria-labelledby="tab-brief" class="card">
+          <h2>โจทย์</h2>
+          <p>เขียนคำตอบใน <code>dojo/Exercises/{ex.id}/Starter.cs</code> ให้ผ่านเคสด้านล่าง</p>
+          <ul data-test="cases">{ex.cases.map((c) => <li>{c}</li>)}</ul>
+        </section>
+
+        <section id="panel-hints" role="tabpanel" aria-labelledby="tab-hints" class="card" hidden>
+          <h2>Hints</h2>
+          {ex.hints.length ? (
+            <>
+              <ol id="hint-list" class="hints"></ol>
+              <button id="hint-next" class="btn" type="button">เปิด hint ถัดไป</button>
+            </>
+          ) : <p>ข้อนี้ไม่มี hint</p>}
+        </section>
+
+        <section class="card" data-test="result" aria-label="ผลล่าสุด">
+          <h2>ผลล่าสุด</h2>
+          <p>{ex.total ? `${ex.passed} / ${ex.total}${ran ? ` · ${ran}` : ''}` : 'ยังไม่เคยรัน'}</p>
+        </section>
+
+        <section class="card" aria-label="รันในเครื่อง">
+          <h2>รันในเครื่อง</h2>
+          <pre data-test="run-cmd"><code>{runCommand(ex)}</code></pre>
+          <button class="btn copy" type="button" data-copy="cmd">Copy คำสั่ง</button>
+          <p>แล้วรัน <code>npm --prefix site run dojo:sync</code> เพื่อส่งผลเข้าเว็บ</p>
+        </section>
+
+        {cleared && (
+          <section class="card" data-test="quest-clear" aria-label="Quest clear">
+            <h2>Quest clear!</h2>
+            <p>ผ่านครบทุกเคสแล้ว</p>
+            <button class="btn copy" type="button" data-copy="prompt">Copy prompt ให้ Claude รีวิว</button>
+            <button class="btn copy" type="button" data-copy="post">Copy post template</button>
+          </section>
+        )}
+        <p role="status" id="copied" class="copied"></p>
+        <script type="application/json" id="ex-data" is:inline set:html={data} />
+      </>
+    )}
+  </main>
+</Base>
+
+<script>
+  import { loadHints, saveHints } from '../../lib/practice';
+
+  const dataEl = document.querySelector('#ex-data');
+  if (dataEl) {
+    const d = JSON.parse(dataEl.textContent!) as { id: string; hints: string[]; cmd: string; post: string; prompts: string[] };
+    let opened = loadHints(localStorage, d.id, d.hints.length);
+
+    // Tabs: arrows / Home / End move between tabs.
+    const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const select = (t: HTMLButtonElement, focus = false) => {
+      tabs.forEach((x) => {
+        const on = x === t;
+        x.setAttribute('aria-selected', String(on));
+        x.tabIndex = on ? 0 : -1;
+        document.getElementById(x.getAttribute('aria-controls')!)!.hidden = !on;
+      });
+      if (focus) t.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', (e) => {
+        const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        select(tabs[to], true);
+      });
+    });
+
+    const list = document.querySelector<HTMLElement>('#hint-list');
+    const next = document.querySelector<HTMLButtonElement>('#hint-next');
+    const render = () => {
+      if (!list) return;
+      list.replaceChildren(...d.hints.map((h, i) => {
+        const li = document.createElement('li');
+        li.dataset.test = i < opened ? 'hint' : 'hint-locked';
+        li.textContent = i < opened ? h : `🔒 hint ${i + 1} ล็อกอยู่`;
+        return li;
+      }));
+      if (opened >= d.hints.length) next?.remove();
+    };
+    render();
+    next?.addEventListener('click', () => {
+      opened++;
+      saveHints(localStorage, d.id, opened);
+      render();
+    });
+
+    const status = document.querySelector<HTMLElement>('#copied')!;
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+      const k = b.dataset.copy;
+      const text = k === 'cmd' ? d.cmd : k === 'post' ? d.post : d.prompts[Math.min(opened, d.hints.length)];
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'คัดลอกแล้ว';
+      } catch {
+        status.textContent = 'คัดลอกไม่ได้ ลองเลือกข้อความแล้วคัดลอกเอง';
+      }
+    }));
+  }
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .tabs { display: flex; gap: 0.5rem; margin: 0.75rem 0; }
+  .tabs .btn[aria-selected='true'] { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .card { border: 2px solid var(--line); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .card h2 { margin: 0.25rem 0; font-size: 1.1rem; }
+  .card li, .card p { overflow-wrap: anywhere; }
+  pre { overflow-x: auto; border: 2px solid var(--line); border-radius: 8px; padding: 0.75rem; margin: 0.5rem 0; }
+  .hints { padding-left: 1.25rem; display: grid; gap: 0.5rem; }
+  .copied { min-height: 1.5rem; }
+</style>

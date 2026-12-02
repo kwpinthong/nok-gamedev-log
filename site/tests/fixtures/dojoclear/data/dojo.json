@@ -1,0 +1,8 @@
+{
+  "exercises": [
+    { "id": "R1_01", "title": "Damage formula", "round": 1, "stars": 1,
+      "hints": ["FIXTURE-HINT-1", "FIXTURE-HINT-2", "FIXTURE-HINT-3"],
+      "cases": ["Given FIXTURE-CASE-A When x Then y"],
+      "passed": 4, "total": 4, "ranAt": "2026-12-05T10:00:00+07:00" }
+  ]
+}
