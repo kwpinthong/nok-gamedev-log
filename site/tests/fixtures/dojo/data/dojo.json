@@ -1,0 +1,10 @@
+{
+  "exercises": [
+    { "id": "R1_01", "title": "Damage formula", "round": 1, "stars": 1,
+      "hints": ["FIXTURE-HINT-1", "FIXTURE-HINT-2", "FIXTURE-HINT-3"],
+      "cases": ["Given FIXTURE-CASE-A When x Then y"],
+      "passed": 2, "total": 4, "ranAt": "2026-12-05T10:00:00+07:00" },
+    { "id": "R1_02", "title": "Crit chance", "round": 1, "stars": 2, "hints": ["c1"], "cases": ["Given a When b Then c"], "passed": 0, "total": 0, "ranAt": null },
+    { "id": "R2_01", "title": "Status effects", "round": 2, "stars": 3, "hints": ["s1"], "cases": ["FIXTURE-LOCKED-BRIEF"], "passed": 0, "total": 0, "ranAt": null }
+  ]
+}

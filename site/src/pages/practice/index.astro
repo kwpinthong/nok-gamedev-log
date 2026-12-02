@@ -1,0 +1,129 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getDojo } from '../../lib/content';
+import { exerciseStatus, pickToday, streakDays, type Exercise } from '../../lib/practice';
+
+const base = import.meta.env.BASE_URL;
+const raw = getDojo() as { exercises?: Exercise[] } | unknown[];
+const all: Exercise[] = Array.isArray(raw) ? [] : (raw.exercises ?? []);
+const rows = all.map((e) => ({ e, status: exerciseStatus(e, all) }));
+const passedN = rows.filter((r) => r.status === 'passed').length;
+const today = pickToday(all);
+const bangkokToday = (d = new Date()) => new Date(+d + 7 * 3600_000).toISOString().slice(0, 10);
+const rounds = [...new Set(all.map((e) => e.round))].sort((a, b) => a - b);
+const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 3 - n));
+const chips = [['all', 'All'], ['1', 'R1'], ['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['todo', 'ยังไม่ทำ'], ['passed', 'ผ่านแล้ว']];
+const data = JSON.stringify(all).replace(/</g, '\\u003c');
+---
+<Base title="Practice · NOK QUEST">
+  <main>
+    <h1>Practice <small>ฝึกเขียน</small></h1>
+
+    {!all.length ? (
+      <section class="card" data-test="empty">
+        <h2>ยังไม่มีแบบฝึก</h2>
+        <p>เพิ่มโจทย์ใหม่ตามวิธีใน <code>dojo/README.md</code> แล้วรัน <code>npm run dojo:sync</code></p>
+      </section>
+    ) : (
+      <>
+        <p class="stats">
+          <span data-test="stat-passed">ผ่านแล้ว {passedN} / {all.length}</span> ·
+          <span data-test="stat-streak">ทำติดกัน <b id="streak">{streakDays(all, bangkokToday())}</b> วัน</span>
+        </p>
+
+        {today && (
+          <section class="card" data-test="today" aria-label="Today's quest">
+            <h2>Today's quest</h2>
+            <p><a href={`${base}practice/${today.id}`}>{today.id} · {today.title}</a> <span aria-label={`${today.stars} ดาว`}>{stars(today.stars)}</span></p>
+          </section>
+        )}
+
+        <div role="group" aria-label="กรองแบบฝึก" class="chips">
+          {chips.map(([v, l]) => <button class="btn" type="button" data-value={v} aria-pressed={String(v === 'all')}>{l}</button>)}
+        </div>
+
+        {rounds.map((r) => (
+          <section class="group" data-round={r} aria-label={`รอบ ${r}`}>
+            <h2>Round {r}</h2>
+            <ul>
+              {rows.filter((x) => x.e.round === r).map(({ e, status }) => {
+                const Tag = status === 'locked' ? 'div' : 'a';
+                const label = status === 'locked' ? '🔒 ล็อก' : status === 'passed' ? '✓ ผ่านแล้ว' : status === 'todo' ? 'ยังไม่ทำ' : `${e.passed} / ${e.total}`;
+                return (
+                  <li data-status-li={status}>
+                    <Tag
+                      class="row"
+                      data-test="ex-row"
+                      data-id={e.id}
+                      data-status={status}
+                      href={status === 'locked' ? undefined : `${base}practice/${e.id}`}
+                      aria-disabled={status === 'locked' ? 'true' : undefined}
+                    >
+                      <span class="id">{e.id}</span>
+                      <span class="t">{e.title}</span>
+                      <span class="stars" aria-label={`${e.stars} ดาว`}>{stars(e.stars)}</span>
+                      <span class="st">{label}</span>
+                    </Tag>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+        <script type="application/json" id="practice-data" is:inline set:html={data} />
+      </>
+    )}
+  </main>
+</Base>
+
+<script>
+  import { streakDays, type Exercise } from '../../lib/practice';
+
+  const dataEl = document.querySelector('#practice-data');
+  if (dataEl) {
+    const all = JSON.parse(dataEl.textContent!) as Exercise[];
+    // Page is static: refresh the streak for the visitor's today (Bangkok).
+    document.querySelector('#streak')!.textContent = String(streakDays(all, new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)));
+
+    const chips = document.querySelectorAll<HTMLButtonElement>('.chips button');
+    const groups = document.querySelectorAll<HTMLElement>('.group');
+    const show = (v: string, li: HTMLElement, round: string) => {
+      const s = li.dataset.statusLi;
+      return v === 'all' || v === round || (v === 'todo' && s !== 'passed') || (v === 'passed' && s === 'passed');
+    };
+    chips.forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.value!;
+      chips.forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+      groups.forEach((g) => {
+        let any = false;
+        g.querySelectorAll<HTMLElement>('li').forEach((li) => {
+          const ok = show(v, li, g.dataset.round!);
+          li.hidden = !ok;
+          any ||= ok;
+        });
+        g.hidden = !any;
+      });
+    }));
+  }
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .stats { font-family: var(--font-head); }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+  .chips .btn[aria-pressed='true'] { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .card { border: 2px solid var(--line); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .card h2, .group h2 { margin: 0.25rem 0; font-size: 1.1rem; }
+  ul { list-style: none; padding: 0; margin: 0.5rem 0 1rem; display: grid; gap: 0.5rem; }
+  .row {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 0.25rem 0.75rem; align-items: center;
+    border: 2px solid var(--line); border-radius: 8px; padding: 0.6rem 0.75rem; color: var(--ink); text-decoration: none;
+  }
+  a.row:hover { border-color: var(--acc); }
+  .row[aria-disabled='true'] { opacity: 0.75; border-style: dashed; }
+  .id { font-family: var(--font-head); }
+  .t { overflow-wrap: anywhere; }
+  .st { grid-column: 1 / -1; font-size: 0.9rem; opacity: 0.9; }
+  .stars { color: var(--acc); white-space: nowrap; }
+  @media (min-width: 700px) { .st { grid-column: auto; } .row { grid-template-columns: 6rem 1fr auto auto; } }
+</style>
