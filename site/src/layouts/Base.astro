@@ -46,7 +46,7 @@ const menu = [['Title', 'หน้าแรก', ''], devlog, projects, ...rest,
   <body>
     <header class="top">
       <a class="logo" href={base}><Bird size={32} /><span class="logo-text">NOK QUEST</span></a>
-      <nav aria-label="เมนูหลัก">
+      <nav aria-label="เมนูบนสุด">
         {nav.map(([en, th, path]) => <a href={base + path}>{en} <small>{th}</small></a>)}
       </nav>
       <a id="open-options" class="btn" href="#options" aria-label="Aa ตั้งค่า">Aa</a>
