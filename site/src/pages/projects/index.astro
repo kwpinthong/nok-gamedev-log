@@ -1,0 +1,58 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getProjects } from '../../lib/content';
+
+const base = import.meta.env.BASE_URL;
+const projects = await getProjects();
+const kinds = [['all', 'All'], ['work', 'Work'], ['personal', 'Personal'], ['jam', 'Jam']];
+---
+<Base title="Projects · NOK QUEST">
+  <main>
+    <h1>Projects <small>ผลงาน</small></h1>
+    <div role="group" aria-label="กรองผลงาน" class="filters">
+      {kinds.map(([k, label]) => <button class="btn" type="button" data-kind={k} aria-pressed={k === 'all' ? 'true' : 'false'}>{label}</button>)}
+    </div>
+    <ul class="cards" data-test="cards">
+      {projects.map((p) => (
+        <li data-test="project-card" data-kind={p.kind}>
+          <h2><a href={`${base}projects/${p.slug}`}>{p.title}</a></h2>
+          <p class="meta">{p.kind} · {p.year} · {p.role}</p>
+          <p>{p.summary}</p>
+        </li>
+      ))}
+    </ul>
+    <p data-test="empty" hidden>ยังไม่มีผลงานในหมวดนี้</p>
+  </main>
+</Base>
+
+<script>
+  const known = ['all', 'work', 'personal', 'jam'];
+  const list = document.querySelector<HTMLElement>('.cards')!;
+  const all = [...list.children];
+  const empty = document.querySelector<HTMLElement>('[data-test=empty]')!;
+  const buttons = document.querySelectorAll<HTMLButtonElement>('.filters button');
+  const show = (raw: string | null) => {
+    const kind = known.includes(raw ?? '') ? raw! : 'all';
+    const rows = all.filter((c) => kind === 'all' || (c as HTMLElement).dataset.kind === kind);
+    list.replaceChildren(...rows);
+    empty.hidden = rows.length > 0;
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)));
+  };
+  show(new URLSearchParams(location.search).get('kind'));
+  buttons.forEach((b) => b.addEventListener('click', () => {
+    const url = new URL(location.href);
+    b.dataset.kind === 'all' ? url.searchParams.delete('kind') : url.searchParams.set('kind', b.dataset.kind!);
+    history.replaceState(null, '', url);
+    show(b.dataset.kind!);
+  }));
+</script>
+
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+  .filters .btn[aria-pressed='true'] { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .cards li { border: 2px solid var(--line); border-radius: 8px; padding: 1rem; }
+  .cards h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+  .meta { margin: 0 0 0.5rem; opacity: 0.85; font-size: 0.9rem; }
+  small { font-family: var(--font-body); }
+</style>

@@ -1,0 +1,78 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getProjects } from '../../lib/content';
+
+export async function getStaticPaths() {
+  return (await getProjects()).filter((p) => p.play).map((p) => ({ params: { slug: p.play }, props: { p } }));
+}
+const { p } = Astro.props;
+const base = import.meta.env.BASE_URL;
+const slug = p.play!;
+---
+<Base title={`Play ${p.title} · NOK QUEST`}>
+  <main>
+    <nav aria-label="breadcrumb"><a href={`${base}projects/${p.slug}`}>{p.title}</a> / <span>Play</span></nav>
+    <h1>{p.title}</h1>
+    <div id="player" data-build={`${base}play/${slug}/Build/${slug}`}>
+      <div id="gate" hidden>
+        <p><strong>On a phone?</strong> เกมนี้เล่นบนคอมพิวเตอร์ได้ดีกว่า</p>
+        {p.clip && <a class="btn" href={p.clip}>ดูคลิป</a>}
+      </div>
+      <div id="stage" hidden>
+        <canvas id="unity-canvas" tabindex="-1"></canvas>
+        <p data-test="play-status" data-status="loading" role="status">Loading 0%</p>
+        <div class="actions">
+          <button id="retry" class="btn" type="button" hidden>Retry</button>
+          <button id="fs" class="btn" type="button" hidden>Fullscreen</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('#player')!;
+  const gate = root.querySelector<HTMLElement>('#gate')!;
+  const stage = root.querySelector<HTMLElement>('#stage')!;
+  const status = root.querySelector<HTMLElement>('[data-test=play-status]')!;
+  const retry = root.querySelector<HTMLButtonElement>('#retry')!;
+  const fs = root.querySelector<HTMLButtonElement>('#fs')!;
+  const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
+  const build = root.dataset.build!;
+  let instance: { SetFullscreen(n: number): void } | undefined;
+
+  const set = (s: 'loading' | 'ready' | 'failed', text: string) => {
+    status.dataset.status = s;
+    status.textContent = text;
+    retry.hidden = s !== 'failed';
+    fs.hidden = s !== 'ready';
+  };
+  const start = () => {
+    set('loading', 'Loading 0%');
+    document.querySelector('#unity-loader')?.remove();
+    const s = document.createElement('script');
+    s.id = 'unity-loader';
+    s.src = `${build}.loader.js`;
+    s.onerror = () => set('failed', 'Load failed');
+    s.onload = () => {
+      const create = (window as any).createUnityInstance;
+      create(canvas, { dataUrl: `${build}.data`, frameworkUrl: `${build}.framework.js`, codeUrl: `${build}.wasm` },
+        (p: number) => set('loading', `Loading ${Math.floor(p * 100)}%`))
+        .then((u: typeof instance) => { instance = u; set('ready', 'Ready'); })
+        .catch(() => set('failed', 'Load failed'));
+    };
+    document.head.append(s);
+  };
+
+  if (innerWidth < 700) gate.hidden = false;
+  else { stage.hidden = false; start(); }
+  retry.addEventListener('click', start);
+  fs.addEventListener('click', () => instance?.SetFullscreen(1));
+</script>
+
+<style>
+  #unity-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border: 2px solid var(--line); border-radius: 8px; }
+  .actions { display: flex; gap: 0.5rem; }
+  #gate { border: 2px dashed var(--line); border-radius: 8px; padding: 1rem; }
+  [hidden] { display: none !important; }
+</style>

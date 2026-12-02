@@ -16,7 +16,7 @@ const fixtures = readdirSync('tests/fixtures', { withFileTypes: true })
   .filter((d) => d.isDirectory() && specs.includes(`@fixture-${d.name}`))
   .map((d) => d.name);
 
-const passes = [...fixtures.map((f) => ({ f, grep: ['--grep', `@fixture-${f}`] })), { f: '', grep: ['--grep-invert', '@fixture-'] }];
+const passes = [...fixtures.map((f) => ({ f, grep: ['--grep', `"@fixture-${f}$"`] })), { f: '', grep: ['--grep-invert', '@fixture-'] }];
 let failed = 0;
 for (const { f, grep } of passes) {
   console.log(`\n== e2e pass: ${f || 'real content'} ==`);
