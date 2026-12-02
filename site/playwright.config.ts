@@ -5,9 +5,10 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: 'http://localhost:4321/nok-gamedev-log/' },
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4321',
+    // build is done by scripts/e2e.mjs per fixture; one preview at a time on 4321
+    command: 'npm run preview -- --port 4321',
     url: 'http://localhost:4321/nok-gamedev-log/',
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
   },
   projects: [
