@@ -1,0 +1,139 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPublishedPosts } from '../../lib/content';
+
+const base = import.meta.env.BASE_URL;
+const posts = (await getPublishedPosts())
+  .filter((p) => p.problem && p.lesson)
+  .map(({ slug, title, date, round, problem, lesson }) => ({ slug, title, date, round, problem, lesson }));
+// `<` escaped so a post can never close the script tag.
+const data = JSON.stringify({ base, posts }).replace(/</g, '\\u003c');
+const chips = [['all', 'All'], ['1', 'R1'], ['2', 'R2'], ['3', 'R3'], ['4', 'R4'], ['jam', 'Jam'], ['again', 'ยังไม่แน่ใจ']];
+---
+<Base title="Training · NOK QUEST">
+  <main>
+    <h1>Training <small>ฝึกฝน</small></h1>
+
+    <div role="group" aria-label="กรองชุด" class="chips">
+      {chips.map(([v, l]) => <button class="btn" type="button" data-value={v} aria-pressed={String(v === 'all')}>{l}</button>)}
+    </div>
+
+    <section data-test="card" class="card" aria-label="การ์ด" hidden>
+      <p class="meta"><span data-test="counter"></span> · <span data-test="meta"></span></p>
+      <h2>Problem</h2>
+      <p data-test="problem"></p>
+      <div data-test="back" hidden>
+        <h2>Lesson</h2>
+        <p data-test="lesson"></p>
+        <p><a data-test="source" href="#">ดูโพสต์ต้นทาง</a></p>
+      </div>
+      <button id="reveal" class="btn primary" type="button">Reveal</button>
+      <div role="group" aria-label="คำตอบ" class="answers" hidden>
+        <button id="known" class="btn" type="button">✓ จำได้</button>
+        <button id="again" class="btn" type="button">↺ ยังไม่แน่ใจ</button>
+      </div>
+    </section>
+
+    <section data-test="complete" class="card" hidden>
+      <h2 tabindex="-1">Training complete</h2>
+      <p data-test="score"></p>
+      <button id="replay" class="btn primary" type="button">Play again</button>
+    </section>
+
+    <section data-test="empty" class="card" hidden>
+      <h2 tabindex="-1">No cards yet</h2>
+      <p>ยังไม่มีการ์ดในชุดนี้ ลองอ่านบันทึกใน <a href={`${base}devlog`}>Devlog</a> ก่อน</p>
+    </section>
+
+    <script type="application/json" id="training-data" is:inline set:html={data} />
+  </main>
+</Base>
+
+<script>
+  import { buildDeck, loadProgress, recordAnswer, saveProgress, type CardPost, type Filter, type Progress } from '../../lib/training';
+
+  type Post = CardPost & { title: string };
+  const { base, posts } = JSON.parse(document.querySelector('#training-data')!.textContent!) as { base: string; posts: Post[] };
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const [card, complete, empty, back, answers] = ['card', 'complete', 'empty', 'back'].map((n) => $(`[data-test=${n}]`)).concat($('.answers'));
+  const chips = document.querySelectorAll<HTMLButtonElement>('.chips button');
+  const reveal = $('#reveal');
+
+  let progress: Progress = loadProgress(localStorage);
+  let filter: Filter = { kind: 'all' };
+  let deck: Post[] = [];
+  let i = 0;
+  const score = { known: 0, again: 0 };
+
+  const show = (which: HTMLElement | null) => [card, complete, empty].forEach((s) => (s.hidden = s !== which));
+
+  const render = () => {
+    if (!deck.length) return show(empty);
+    if (i >= deck.length) {
+      $('[data-test=score]').textContent = `จำได้ ${score.known} · ยังไม่แน่ใจ ${score.again}`;
+      show(complete);
+      return $('[data-test=complete] h2').focus();
+    }
+    const p = deck[i];
+    $('[data-test=counter]').textContent = `${i + 1}/${deck.length}`;
+    $('[data-test=meta]').textContent = `${p.date} · ${p.round === 'jam' ? 'Jam' : `R${p.round}`}`;
+    $('[data-test=problem]').textContent = p.problem!;
+    $('[data-test=lesson]').textContent = p.lesson!;
+    $<HTMLAnchorElement>('[data-test=source]').href = `${base}devlog/${p.slug}`;
+    back.hidden = answers.hidden = true;
+    reveal.hidden = false;
+    show(card);
+  };
+
+  const start = () => {
+    deck = buildDeck(posts, progress, filter);
+    i = 0;
+    score.known = score.again = 0;
+    render();
+  };
+
+  chips.forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.value!;
+    filter = v === 'all' ? { kind: 'all' } : v === 'again' ? { kind: 'again' } : { kind: 'round', round: v };
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    start();
+  }));
+
+  reveal.addEventListener('click', () => {
+    back.hidden = answers.hidden = false;
+    reveal.hidden = true;
+    $('#known').focus();
+  });
+
+  const answer = (result: 'known' | 'again') => {
+    progress = recordAnswer(progress, deck[i].slug, result, new Date().toISOString());
+    saveProgress(localStorage, progress);
+    score[result]++;
+    i++;
+    render();
+    if (i < deck.length) reveal.focus({ preventScroll: true });
+  };
+  $('#known').addEventListener('click', () => answer('known'));
+  $('#again').addEventListener('click', () => answer('again'));
+  $('#replay').addEventListener('click', () => { start(); (deck.length ? reveal : $('[data-test=empty] h2')).focus(); });
+  start();
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+  .chips .btn[aria-pressed='true'] { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .card { border: 2px solid var(--line); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  .card h2 { margin: 0.5rem 0 0.25rem; font-size: 1.1rem; }
+  .card p { overflow-wrap: anywhere; }
+  .meta { margin: 0; opacity: 0.85; font-size: 0.9rem; }
+  .answers { display: flex; gap: 0.5rem; }
+  @media (max-width: 699px) {
+    main { padding-bottom: 6rem; }
+    .answers {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+      padding: 0.75rem 1rem; background: var(--bg); border-top: 2px solid var(--line);
+    }
+    .answers .btn { flex: 1; }
+  }
+</style>
