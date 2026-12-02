@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="11111111-1111-1111-1111-111111111111" name="run" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-12-05T09:59:58.0000000+07:00" queuing="2026-12-05T09:59:58.0000000+07:00" start="2026-12-05T09:59:59.0000000+07:00" finish="2026-12-05T10:00:00+07:00" />
+  <Results>
+    <UnitTestResult executionId="e1" testId="t1" testName="Calc(atk: 100, mult: 1.5, def: 30, expected: 120)" outcome="Passed" />
+    <UnitTestResult executionId="e2" testId="t2" testName="Calc(atk: 10, mult: 1, def: 50, expected: 1)" outcome="Passed" />
+    <UnitTestResult executionId="e3" testId="t3" testName="Calc(atk: 33, mult: 1.5, def: 0, expected: 49)" outcome="Passed" />
+    <UnitTestResult executionId="e4" testId="t4" testName="Calc(atk: 0, mult: 2, def: 0, expected: 1)" outcome="Failed" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="Calc1" id="t1"><TestMethod codeBase="Dojo.Tests.dll" className="Dojo.Tests.Exercises.R1_01Tests" name="Calc" /></UnitTest>
+    <UnitTest name="Calc2" id="t2"><TestMethod codeBase="Dojo.Tests.dll" className="Dojo.Tests.Exercises.R1_01Tests" name="Calc" /></UnitTest>
+    <UnitTest name="Calc3" id="t3"><TestMethod codeBase="Dojo.Tests.dll" className="Dojo.Tests.Exercises.R1_01Tests" name="Calc" /></UnitTest>
+    <UnitTest name="Calc4" id="t4"><TestMethod codeBase="Dojo.Tests.dll" className="Dojo.Tests.Exercises.R1_01Tests" name="Calc" /></UnitTest>
+  </TestDefinitions>
+</TestRun>
