@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import Bird from '../components/Bird.astro';
+---
+<Base title="GAME OVER · NOK QUEST">
+  <main class="over">
+    <Bird size={96} />
+    <h1>GAME OVER</h1>
+    <p>ไม่พบหน้านี้ — นกบินหลงทาง</p>
+    <a class="btn" href={import.meta.env.BASE_URL}>Back to title <small>กลับหน้าแรก</small></a>
+  </main>
+</Base>
+
+<style>
+  .over { text-align: center; }
+  h1 { color: var(--pink); font-size: clamp(2rem, 8vw, 3.5rem); margin: 0.5rem 0; }
+  .btn small { margin-left: 0.4em; }
+</style>

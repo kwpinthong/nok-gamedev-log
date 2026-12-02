@@ -1,0 +1,31 @@
+:root,
+html[data-theme='dark'] {
+  --bg: #13306b;
+  --ink: #e8f3ff;
+  --acc: #7fd3ff;
+  --pink: #ff7a90;
+  --line: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+html[data-theme='light'] {
+  --bg: #f3f8ff;
+  --ink: #13306b;
+  --acc: #1f6fd1;
+  --pink: #c4284a;
+}
+
+:root,
+html[data-font='pixel'] {
+  --font-head: Silkscreen, Mitr, sans-serif;
+  --font-body: Mitr, sans-serif;
+}
+
+html[data-font='rounded'] {
+  --font-head: Mitr, sans-serif;
+  --font-body: Mitr, sans-serif;
+}
+
+html[data-font='clean'] {
+  --font-head: Space Grotesk, Anuphan, sans-serif;
+  --font-body: Anuphan, sans-serif;
+}
