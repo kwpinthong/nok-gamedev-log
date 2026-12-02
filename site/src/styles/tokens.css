@@ -15,17 +15,17 @@ html[data-theme='light'] {
 }
 
 :root,
-html[data-font='pixel'] {
+[data-font='pixel'] {
   --font-head: Silkscreen, Mitr, sans-serif;
   --font-body: Mitr, sans-serif;
 }
 
-html[data-font='rounded'] {
+[data-font='rounded'] {
   --font-head: Mitr, sans-serif;
   --font-body: Mitr, sans-serif;
 }
 
-html[data-font='clean'] {
+[data-font='clean'] {
   --font-head: Space Grotesk, Anuphan, sans-serif;
   --font-body: Anuphan, sans-serif;
 }
