@@ -1,0 +1,120 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getPublishedPosts } from '../../lib/content';
+
+const base = import.meta.env.BASE_URL;
+const posts = await getPublishedPosts();
+const rounds = ['1', '2', '3', '4', 'jam'];
+const label = (r: string | number) => (r === 'jam' ? 'Jam' : `R${r}`);
+const tags = [...new Set(posts.flatMap((p) => p.tags))].sort();
+---
+<Base title="Devlog · NOK QUEST">
+  <main>
+    <h1>Devlog <small>บันทึกพัฒนา</small></h1>
+
+    <section data-test="quest-progress" class="quest" aria-label="ความคืบหน้าเควสต์">
+      {rounds.map((r) => (
+        <div data-round={r} class="quest-cell">
+          <span>{label(r)}</span> <b data-count>{posts.filter((p) => String(p.round) === r).length}</b>
+        </div>
+      ))}
+    </section>
+
+    <label class="q-label" for="q">ค้นหา <small>ชื่อ สรุป แท็ก</small></label>
+    <input id="q" type="search" class="q" autocomplete="off" placeholder="เช่น seq" />
+
+    <div role="group" aria-label="กรองรอบ" class="chips" data-group="round">
+      <button class="btn" type="button" data-value="" aria-pressed="true">All</button>
+      {rounds.map((r) => <button class="btn" type="button" data-value={r} aria-pressed="false">{label(r)}</button>)}
+    </div>
+    {tags.length > 0 && (
+      <div role="group" aria-label="กรองแท็ก" class="chips" data-group="tag">
+        {tags.map((t) => <button class="btn" type="button" data-value={t} aria-pressed="false">{t}</button>)}
+      </div>
+    )}
+
+    <ul class="posts" data-test="posts">
+      {posts.map((p) => (
+        <li data-test="post-item" data-title={p.title} data-summary={p.summary} data-tags={JSON.stringify(p.tags)} data-round={String(p.round)}>
+          <h2><a href={`${base}devlog/${p.slug}`}>{p.title}</a></h2>
+          <p class="meta">{p.date} · {label(p.round)}</p>
+          <p>{p.summary}</p>
+          <p class="tags">{p.tags.map((t) => <span>#{t}</span>)}</p>
+        </li>
+      ))}
+    </ul>
+
+    <div data-test="no-match" class="no-match" hidden>
+      <p>ไม่เจอบันทึกที่ตรงกับตัวกรอง</p>
+      <a class="btn" href={`${base}devlog`}>ล้างตัวกรอง</a>
+    </div>
+    <button id="more" class="btn" type="button" hidden>Load more</button>
+  </main>
+</Base>
+
+<script>
+  import { filterPosts, type Round } from '../../lib/devlog';
+
+  const PAGE = 10;
+  const list = document.querySelector<HTMLElement>('.posts')!;
+  const posts = [...list.children].map((el) => {
+    const d = (el as HTMLElement).dataset;
+    return { el, title: d.title!, summary: d.summary!, tags: JSON.parse(d.tags!) as string[], round: (d.round === 'jam' ? 'jam' : Number(d.round)) as Round };
+  });
+  const q = document.querySelector<HTMLInputElement>('#q')!;
+  const more = document.querySelector<HTMLElement>('#more')!;
+  const noMatch = document.querySelector<HTMLElement>('[data-test=no-match]')!;
+  const chips = document.querySelectorAll<HTMLButtonElement>('.chips button');
+
+  const params = new URLSearchParams(location.search);
+  const r = params.get('round');
+  const state = { q: params.get('q') ?? '', round: r ?? '', tag: params.get('tag') ?? '' };
+  let shown = PAGE;
+
+  const render = () => {
+    const round: Round | undefined = state.round === 'jam' ? 'jam' : /^[1-4]$/.test(state.round) ? Number(state.round) : undefined;
+    const rows = filterPosts(posts, { q: state.q, round, tag: state.tag });
+    list.replaceChildren(...rows.slice(0, shown).map((p) => p.el));
+    more.hidden = rows.length <= shown;
+    noMatch.hidden = rows.length > 0;
+    q.value = state.q;
+    chips.forEach((b) => {
+      const g = b.closest<HTMLElement>('.chips')!.dataset.group as 'round' | 'tag';
+      b.setAttribute('aria-pressed', String(b.dataset.value === state[g]));
+    });
+  };
+  const sync = () => {
+    const url = new URL(location.href);
+    for (const k of ['q', 'round', 'tag'] as const) state[k] ? url.searchParams.set(k, state[k]) : url.searchParams.delete(k);
+    history.replaceState(null, '', url);
+    shown = PAGE;
+    render();
+  };
+
+  q.addEventListener('input', () => { state.q = q.value; sync(); });
+  chips.forEach((b) => b.addEventListener('click', () => {
+    const g = b.closest<HTMLElement>('.chips')!.dataset.group as 'round' | 'tag';
+    state[g] = g === 'tag' && state.tag === b.dataset.value ? '' : b.dataset.value!;
+    sync();
+  }));
+  more.addEventListener('click', () => { shown += PAGE; render(); });
+  render();
+</script>
+
+<style>
+  [hidden] { display: none !important; }
+  .quest { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+  .quest-cell { border: 2px solid var(--line); border-radius: 8px; padding: 0.25rem 0.75rem; font-family: var(--font-head); }
+  .q-label { display: block; margin-bottom: 0.25rem; }
+  .q { width: 100%; max-width: 100%; box-sizing: border-box; padding: 0.5rem 0.75rem; border: 2px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); font: inherit; }
+  .q:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+  .chips .btn[aria-pressed='true'] { background: var(--acc); border-color: var(--acc); color: var(--bg); }
+  .posts { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: 1rem; }
+  .posts li { border: 2px solid var(--line); border-radius: 8px; padding: 1rem; }
+  .posts h2 { margin: 0 0 0.25rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+  .meta { margin: 0 0 0.5rem; opacity: 0.85; font-size: 0.9rem; }
+  .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; font-size: 0.85rem; color: var(--acc); }
+  .no-match { border: 2px dashed var(--line); border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  small { font-family: var(--font-body); }
+</style>
